@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlimS — ИИ-помощник для похудения</title>
+  <meta name="description" content="Считай калории, фотографируй холодильник и получай рецепты от ИИ-диетолога. Без костылей, работает в России.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- ОНБОРДИНГ -->
+  <div id="onboarding" class="onboarding hidden">
+    <div class="onboarding-card">
+      <div class="logo-big">SlimS</div>
+      <p class="onboarding-sub">ИИ-помощник для похудения</p>
+      <div class="onboarding-steps">
+        <div class="ob-step">
+          <i class="ti ti-camera"></i>
+          <span>Фотографируй холодильник — ИИ сам найдёт продукты</span>
+        </div>
+        <div class="ob-step">
+          <i class="ti ti-message"></i>
+          <span>Спрашивай диетолога про питание и рецепты</span>
+        </div>
+        <div class="ob-step">
+          <i class="ti ti-chart-line"></i>
+          <span>Следи за весом и дефицитом каждый день</span>
+        </div>
+      </div>
+      <div class="ob-form">
+        <input type="text" id="ob-name" placeholder="Твоё имя" maxlength="30">
+        <input type="number" id="ob-weight" placeholder="Текущий вес (кг)">
+        <input type="number" id="ob-goal" placeholder="Цель по весу (кг)">
+        <input type="number" id="ob-calories" placeholder="Норма калорий (ккал)" value="1800">
+        <button class="btn-primary" onclick="startApp()">Начать <i class="ti ti-arrow-right"></i></button>
+      </div>
+      <p class="ob-note">3 запроса к ИИ бесплатно · потом 299 ₽/мес</p>
+    </div>
+  </div>
+
+  <!-- ПРИЛОЖЕНИЕ -->
+  <div id="app" class="app hidden">
+    <header class="header">
+      <div class="logo">SlimS</div>
+      <div class="header-right">
+        <span class="free-badge" id="free-badge"></span>
+        <button class="icon-btn" onclick="resetApp()" title="Сброс"><i class="ti ti-settings"></i></button>
+      </div>
+    </header>
+
+    <nav class="nav">
+      <button class="nav-btn active" onclick="show('dashboard')" id="tab-dashboard">
+        <i class="ti ti-layout-dashboard"></i><span>Дашборд</span>
+      </button>
+      <button class="nav-btn" onclick="show('ai')" id="tab-ai">
+        <i class="ti ti-message"></i><span>Диетолог</span>
+      </button>
+      <button class="nav-btn" onclick="show('fridge')" id="tab-fridge">
+        <i class="ti ti-camera"></i><span>Холодильник</span>
+      </button>
+      <button class="nav-btn" onclick="show('calc')" id="tab-calc">
+        <i class="ti ti-calculator"></i><span>Калькулятор</span>
+      </button>
+    </nav>
+
+    <main class="main">
+
+      <!-- ДАШБОРД -->
+      <div class="screen active" id="screen-dashboard">
+        <div class="greeting" id="greeting"></div>
+
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="metric-label">Калории сегодня</div>
+            <div class="metric-value"><span id="cals-today">0</span> <small id="cals-limit"></small></div>
+            <div class="progress-bar"><div class="progress-fill green" id="cals-bar" style="width:0%"></div></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Дефицит</div>
+            <div class="metric-value" id="deficit-val">0 <small>ккал</small></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Вес сегодня</div>
+            <div class="metric-value"><span id="weight-today">—</span> <small>кг</small></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">До цели</div>
+            <div class="metric-value" id="to-goal">— <small>кг</small></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Дневник питания
+            <button class="btn-sm" onclick="toggleAddFood()"><i class="ti ti-plus"></i> Добавить</button>
+          </div>
+          <div id="add-food-form" class="add-form hidden">
+            <input type="text" id="food-name" placeholder="Название блюда">
+            <input type="number" id="food-kcal" placeholder="Калории">
+            <input type="number" id="food-protein" placeholder="Белок г">
+            <button class="btn-primary-sm" onclick="addFood()">Добавить</button>
+          </div>
+          <ul class="food-list" id="food-list">
+            <li class="food-empty">Пока ничего не добавлено</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Вес сегодня
+            <div class="weight-input-row">
+              <input type="number" id="weight-input" placeholder="кг" step="0.1" style="width:80px">
+              <button class="btn-sm" onclick="logWeight()">Сохранить</button>
+            </div>
+          </div>
+          <canvas id="weightChart" height="140"></canvas>
+        </div>
+      </div>
+
+      <!-- ИИ ДИЕТОЛОГ -->
+      <div class="screen" id="screen-ai">
+        <div class="card chat-card">
+          <div class="chat-messages" id="chat-messages">
+            <div class="msg ai">Привет! Я твой ИИ-диетолог. Спрашивай про питание, рецепты, дефицит — отвечу по делу.</div>
+          </div>
+          <div class="chat-tags">
+            <span class="tag" onclick="askQuick('Что съесть на ужин до 400 ккал?')">Ужин до 400 ккал</span>
+            <span class="tag" onclick="askQuick('Как ускорить метаболизм?')">Метаболизм</span>
+            <span class="tag" onclick="askQuick('Что делать если сорвался с диеты?')">Срыв с диеты</span>
+            <span class="tag" onclick="askQuick('Сколько белка нужно при похудении?')">Норма белка</span>
+          </div>
+          <div class="chat-input-row">
+            <input type="text" id="chat-input" placeholder="Спроси диетолога..." onkeydown="if(event.key==='Enter')sendMsg()">
+            <button class="btn-send" onclick="sendMsg()"><i class="ti ti-send"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ХОЛОДИЛЬНИК -->
+      <div class="screen" id="screen-fridge">
+        <div class="card" id="fridge-upload-card">
+          <div class="card-title">Сфотографируй холодильник</div>
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" accept="image/*" capture="environment" id="file-input" onchange="onFileChange(event)">
+            <i class="ti ti-camera upload-icon"></i>
+            <p>Нажми чтобы сфотографировать</p>
+            <small>или загрузи фото из галереи</small>
+          </div>
+          <img id="preview-img" class="preview-img hidden" alt="Фото холодильника">
+          <button class="btn-primary full-width hidden" id="btn-analyze" onclick="analyzePhoto()">
+            <i class="ti ti-sparkles"></i> Распознать продукты и КБЖУ
+          </button>
+        </div>
+
+        <div id="fridge-loading" class="loading-card hidden">
+          <div class="spinner"></div>
+          <p>ИИ анализирует фото...</p>
+          <ul class="loading-steps" id="loading-steps">
+            <li id="step1" class="step-active"><i class="ti ti-loader"></i> Распознаю продукты</li>
+            <li id="step2"><i class="ti ti-circle"></i> Нахожу КБЖУ</li>
+            <li id="step3"><i class="ti ti-circle"></i> Подбираю рецепты</li>
+          </ul>
+        </div>
+
+        <div id="fridge-result" class="hidden">
+          <div class="card">
+            <div class="card-title">Найденные продукты
+              <button class="btn-sm" onclick="resetFridge()"><i class="ti ti-refresh"></i> Снова</button>
+            </div>
+            <div class="col-header">
+              <span>Продукт</span><span>Ккал</span><span>Б</span><span>Ж</span><span>У</span>
+            </div>
+            <ul class="product-list" id="product-list"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Рецепты на дефицит</div>
+            <div class="recipe-grid" id="recipe-grid"></div>
+          </div>
+
+          <button class="btn-secondary full-width" onclick="askFromFridge()">
+            <i class="ti ti-message"></i> Спросить диетолога об этих продуктах
+          </button>
+        </div>
+      </div>
+
+      <!-- КАЛЬКУЛЯТОР -->
+      <div class="screen" id="screen-calc">
+        <div class="card">
+          <div class="card-title">Рассчитать норму калорий</div>
+          <div class="calc-grid">
+            <div class="input-group">
+              <label>Вес (кг)</label>
+              <input type="number" id="calc-weight" value="87" oninput="calcCalories()">
+            </div>
+            <div class="input-group">
+              <label>Рост (см)</label>
+              <input type="number" id="calc-height" value="178" oninput="calcCalories()">
+            </div>
+            <div class="input-group">
+              <label>Возраст</label>
+              <input type="number" id="calc-age" value="28" oninput="calcCalories()">
+            </div>
+            <div class="input-group">
+              <label>Пол</label>
+              <select id="calc-sex" onchange="calcCalories()">
+                <option value="m">Мужской</option>
+                <option value="f">Женский</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group" style="margin-bottom:1rem">
+            <label>Активность</label>
+            <select id="calc-activity" onchange="calcCalories()">
+              <option value="1.2">Сидячий образ жизни</option>
+              <option value="1.375">Лёгкие тренировки 1-3 раза</option>
+              <option value="1.55" selected>Тренировки 3-5 раз</option>
+              <option value="1.725">Интенсивные тренировки</option>
+            </select>
+          </div>
+          <div class="divider"></div>
+          <div class="metric-grid">
+            <div class="metric-card">
+              <div class="metric-label">Поддержание</div>
+              <div class="metric-value" id="res-maintain">—</div>
+              <div class="metric-sub">ккал/день</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Мягкий дефицит</div>
+              <div class="metric-value" id="res-mild">—</div>
+              <div class="metric-sub">-300 ккал</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Умеренный</div>
+              <div class="metric-value" id="res-mod">—</div>
+              <div class="metric-sub">-500 ккал</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Потеря в неделю</div>
+              <div class="metric-value">~0.5</div>
+              <div class="metric-sub">кг при -500</div>
+            </div>
+          </div>
+          <button class="btn-primary full-width" style="margin-top:1rem" onclick="applyCalories()">
+            Установить как мою норму
+          </button>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ПЕЙВОЛЛ -->
+    <div id="paywall-overlay" class="paywall-overlay hidden">
+      <div class="paywall-card">
+        <div class="paywall-icon"><i class="ti ti-lock"></i></div>
+        <h2>Бесплатные запросы закончились</h2>
+        <p>Оформи подписку чтобы общаться с ИИ без ограничений</p>
+        <div class="paywall-features">
+          <div><i class="ti ti-check"></i> Безлимитный ИИ-диетолог</div>
+          <div><i class="ti ti-check"></i> Анализ фото холодильника</div>
+          <div><i class="ti ti-check"></i> Персональные рецепты</div>
+        </div>
+        <button class="btn-primary full-width" onclick="closePaywall()">Подписка — 299 ₽/мес</button>
+        <button class="btn-ghost full-width" onclick="closePaywall()">Закрыть</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
